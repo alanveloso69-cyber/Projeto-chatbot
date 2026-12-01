@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: klyon-whatsapp-sdr-b2b
+    runtime: docker
+    plan: free
+    region: ohio
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: WHATSAPP_PROVIDER
+        value: baileys
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PANEL_PASSWORD
+        sync: false

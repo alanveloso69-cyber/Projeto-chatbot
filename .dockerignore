@@ -1,0 +1,8 @@
+node_modules
+dist
+.env
+data
+auth_info_baileys
+.git
+*.log
+INICIAR_SDR.bat
