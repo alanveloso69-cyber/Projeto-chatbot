@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SDR B2B Prospector — Automação WhatsApp X1 + Gemini</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+    }
+    .chat-bg {
+      background-color: #0b141a;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0);
+      background-size: 20px 20px;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- TOPBAR -->
+  <header class="bg-slate-900 border-b border-slate-800 px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-bold text-lg">
+        X1
+      </div>
+      <div>
+        <h1 class="font-bold text-lg text-white leading-tight flex items-center gap-2">
+          SDR B2B Prospector
+          <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium">
+            Prospecção Ativa & Agendamento
+          </span>
+        </h1>
+        <p class="text-xs text-slate-400">
+          O robô responde <strong>somente</strong> aos leads B2B cadastrados abaixo com IA ativa.
+        </p>
+      </div>
+    </div>
+
+    <!-- Métricas e Status -->
+    <div class="flex flex-wrap items-center gap-2.5">
+      <div class="hidden md:flex items-center gap-4 bg-slate-800/70 border border-slate-700/70 rounded-xl px-4 py-1.5 text-xs">
+        <div>
+          <span class="text-slate-400">Leads:</span>
+          <strong id="statTotal" class="text-white ml-1">0</strong>
+        </div>
+        <div class="h-3 w-px bg-slate-700"></div>
+        <div>
+          <span class="text-slate-400">Em Negociação:</span>
+          <strong id="statActive" class="text-amber-400 ml-1">0</strong>
+        </div>
+        <div class="h-3 w-px bg-slate-700"></div>
+        <div>
+          <span class="text-slate-400">Reuniões Marcadas:</span>
+          <strong id="statMeetings" class="text-emerald-400 ml-1">0</strong>
+        </div>
+      </div>
+
+      <!-- Botão Importar Lote -->
+      <button
+        onclick="openBulkModal()"
+        class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 transition"
+      >
+        <span>📥 Importar Lista (Maps)</span>
+      </button>
+
+      <!-- Botão Status WhatsApp -->
+      <button
+        onclick="openQrModal()"
+        id="waStatusBtn"
+        class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700"
+      >
+        <span id="waDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="waStatusText">Verificando WhatsApp...</span>
+      </button>
+
+      <!-- Botão Configurações / IA -->
+      <button
+        onclick="openSettingsModal()"
+        id="aiStatusBtn"
+        class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border border-indigo-500/40 bg-indigo-500/15 text-indigo-200 hover:bg-indigo-500/25 transition"
+      >
+        <span>⚙️ Configurar Agência & IA</span>
+      </button>
+
+      <!-- Botão Sair (aparece quando protegido por senha na nuvem) -->
+      <button
+        onclick="handleLogout()"
+        id="btnLogout"
+        class="hidden px-3 py-2 rounded-xl text-xs font-semibold border border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 transition"
+      >
+        🔒 Sair
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN GRID -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1600px] w-full mx-auto overflow-hidden">
+    <!-- COLUNA 1: CADASTRO DE LEAD X1 (3 cols) -->
+    <section class="lg:col-span-4 xl:col-span-3 bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3 overflow-y-auto max-h-[calc(100vh-92px)]">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-sm text-white flex items-center gap-2">
+          <span>🎯 Nova Prospecção X1</span>
+        </h2>
+        <button
+          type="button"
+          onclick="fillExampleLead()"
+          class="text-[11px] text-emerald-400 hover:text-emerald-300 underline"
+        >
+          Preencher exemplo (Nutricionista)
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-400 leading-relaxed">
+        Encontrou um cliente no Google ou Instagram? Preencha o que falta nele para a IA criar a abordagem e conduzir até a reunião.
+      </p>
+
+      <form id="leadForm" onsubmit="handleCreateLead(event)" class="flex flex-col gap-3 text-xs">
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Nome do Lead / Decisor *</label>
+          <input
+            id="leadName"
+            type="text"
+            required
+            placeholder="Ex: Dr. Rafael Gomes"
+            class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">WhatsApp (com DDD) *</label>
+            <input
+              id="leadPhone"
+              type="text"
+              required
+              placeholder="11999999999"
+              class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Nicho / Profissão *</label>
+            <input
+              id="leadNiche"
+              type="text"
+              required
+              placeholder="Ex: Nutricionista"
+              class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Nome da Clínica / Empresa (opcional)</label>
+          <input
+            id="leadCompany"
+            type="text"
+            placeholder="Ex: Espaço NutriVida"
+            class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+          />
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Foco Principal da Venda *</label>
+          <select
+            id="leadService"
+            class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+          >
+            <option value="ESTRUTURA_COMPLETA">Estrutura Digital Completa (Site + Google + Insta)</option>
+            <option value="CRIACAO_SITE">Criação de Site Profissional / Landing Page</option>
+            <option value="GOOGLE_MEU_NEGOCIO">Atualização do Google Meu Negócio (SEO Local)</option>
+            <option value="GESTAO_REDES_SOCIAIS">Gestão Estratégica de Redes Sociais / Instagram</option>
+            <option value="ESTRATEGIA_MARKETING">Estratégia Digital & Captação de Clientes</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">
+            Diagnóstico (O que você viu que falta nele?)
+          </label>
+          <textarea
+            id="leadDiagnosis"
+            rows="2"
+            placeholder="Ex: Achei no Google Maps, não tem site cadastrado e o Instagram está sem postagens recentes."
+            class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-white focus:outline-none focus:border-emerald-500"
+          ></textarea>
+        </div>
+
+        <!-- Preview da 1ª Mensagem -->
+        <div class="bg-slate-800/60 border border-slate-700/80 rounded-xl p-2.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-slate-200">1ª Mensagem de Abordagem:</span>
+            <button
+              type="button"
+              id="btnPreviewMsg"
+              onclick="handlePreviewFirstMessage()"
+              class="px-2.5 py-1 rounded-lg bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/30 font-medium transition"
+            >
+              ✨ Gerar com IA
+            </button>
+          </div>
+          <textarea
+            id="leadFirstMessage"
+            rows="4"
+            placeholder="Clique em '✨ Gerar com IA' para criar uma mensagem personalizada ou escreva a sua aqui..."
+            class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-2 text-slate-200 text-xs focus:outline-none focus:border-indigo-500"
+          ></textarea>
+        </div>
+
+        <button
+          type="submit"
+          id="btnCreateLead"
+          class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg shadow-emerald-900/30 transition flex items-center justify-center gap-2"
+        >
+          <span>🚀 Cadastrar Lead & Enviar 1ª Mensagem</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- COLUNA 2: PIPELINE / LISTA DE LEADS (4 cols) -->
+    <section class="lg:col-span-4 xl:col-span-4 bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3 overflow-hidden max-h-[calc(100vh-92px)]">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-sm text-white">📋 Funil de Prospecção B2B</h2>
+        <select
+          id="stageFilter"
+          onchange="renderLeadsList()"
+          class="text-xs bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-slate-200"
+        >
+          <option value="ALL">Todas as Etapas</option>
+          <option value="1_ABORDAGEM">1. Abordagem Inicial</option>
+          <option value="2_DIAGNOSTICO_DOR">2. Diagnóstico da Dor</option>
+          <option value="3_APRESENTACAO_SOLUCAO">3. Apresentação da Solução</option>
+          <option value="4_AGENDAMENTO">4. Agendando Reunião</option>
+          <option value="5_REUNIAO_MARCADA">✅ 5. Reunião Marcada</option>
+        </select>
+      </div>
+
+      <div id="leadsListContainer" class="flex-1 overflow-y-auto flex flex-col gap-2.5 pr-1">
+        <!-- Renderizado via JS -->
+      </div>
+    </section>
+
+    <!-- COLUNA 3: CHAT AO VIVO + SIMULADOR SDR (5 cols) -->
+    <section class="lg:col-span-4 xl:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl flex flex-col overflow-hidden max-h-[calc(100vh-92px)]">
+      <!-- Estado vazio -->
+      <div id="emptyChatState" class="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400">
+        <div class="w-14 h-14 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-2xl mb-3">
+          💬
+        </div>
+        <h3 class="font-bold text-white text-sm mb-1">Selecione ou cadastre um Lead B2B</h3>
+        <p class="text-xs max-w-sm">
+          Cadastre um lead na coluna da esquerda (ou clique em <em>"📥 Importar Lista (Maps)"</em> no topo) para ver a abordagem personalizada e simular o agendamento.
+        </p>
+      </div>
+
+      <!-- Chat Ativo -->
+      <div id="activeChatContainer" class="hidden flex-1 flex flex-col overflow-hidden">
+        <!-- Header do Lead -->
+        <div class="p-3 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 id="chatLeadName" class="font-bold text-sm text-white"></h3>
+              <span id="chatLeadNiche" class="text-[11px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700"></span>
+            </div>
+            <p id="chatLeadPhone" class="text-[11px] text-slate-400 mt-0.5"></p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <!-- Botão Disparar no WhatsApp (aparece se última msg não foi enviada no WhatsApp real) -->
+            <button
+              id="btnDispatchWa"
+              onclick="handleDispatchWhatsApp()"
+              title="Enviar a última mensagem do agente agora para o WhatsApp real deste lead"
+              class="hidden px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30 text-xs font-semibold transition"
+            >
+              📤 Disparar no WhatsApp
+            </button>
+
+            <!-- Botão Follow-up de Vácuo -->
+            <button
+              id="btnFollowUp"
+              onclick="handleTriggerFollowUp()"
+              title="Gerar e enviar Follow-up inteligente caso o cliente tenha visualizado e não respondido"
+              class="px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 text-xs font-semibold transition"
+            >
+              ⚡ Follow-up
+            </button>
+
+            <!-- Botão Briefing da Reunião -->
+            <button
+              onclick="handleOpenBriefing()"
+              title="Gerar Roteiro de 15 min para apresentar na reunião com este cliente"
+              class="px-2 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/25 text-xs font-semibold transition"
+            >
+              📋 Briefing Call
+            </button>
+
+            <!-- Seletor manual de etapa -->
+            <select
+              id="chatStageSelect"
+              onchange="handleStageChange(this.value)"
+              class="text-xs bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-slate-200"
+            >
+              <option value="1_ABORDAGEM">1. Abordagem</option>
+              <option value="2_DIAGNOSTICO_DOR">2. Diagnóstico</option>
+              <option value="3_APRESENTACAO_SOLUCAO">3. Solução</option>
+              <option value="4_AGENDAMENTO">4. Agendamento</option>
+              <option value="5_REUNIAO_MARCADA">✅ Reunião Marcada</option>
+              <option value="PERDIDO">❌ Perdido</option>
+            </select>
+
+            <!-- Toggle IA Ativa / Pausada -->
+            <button
+              id="btnToggleAi"
+              onclick="handleToggleLeadAi()"
+              class="px-2 py-1 rounded-lg text-xs font-semibold border transition"
+            ></button>
+
+            <button
+              onclick="handleResetCurrentLead()"
+              title="Reiniciar Conversa do Zero"
+              class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:bg-slate-700 text-xs"
+            >
+              🔄
+            </button>
+
+            <button
+              onclick="handleDeleteCurrentLead()"
+              title="Excluir Lead"
+              class="p-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 text-xs"
+            >
+              🗑️
+            </button>
+          </div>
+        </div>
+
+        <!-- Banner de Reunião Agendada (se houver) -->
+        <div id="meetingBanner" class="hidden bg-emerald-950/80 border-b border-emerald-500/40 px-4 py-2 text-xs text-emerald-200 flex items-center justify-between">
+          <span>📅 <strong>Reunião Confirmada:</strong> <span id="meetingBannerText"></span></span>
+          <button
+            onclick="handleOpenBriefing()"
+            class="underline text-emerald-300 hover:text-white font-semibold"
+          >
+            Ver Roteiro de Fechamento &rarr;
+          </button>
+        </div>
+
+        <!-- Mensagens -->
+        <div id="chatMessages" class="flex-1 overflow-y-auto p-4 flex flex-col gap-3 chat-bg"></div>
+
+        <!-- Rodapé de Envio + Modo Simulador -->
+        <div class="p-3 bg-slate-900 border-t border-slate-800 flex flex-col gap-2">
+          <!-- Abas de modo: Simulador vs Mensagem Real -->
+          <div class="flex items-center justify-between text-[11px]">
+            <div class="flex items-center gap-1 bg-slate-800 p-1 rounded-lg">
+              <button
+                type="button"
+                id="tabSimulate"
+                onclick="setChatMode('simulate')"
+                class="px-2.5 py-1 rounded-md font-semibold bg-indigo-600 text-white transition"
+              >
+                🧪 Simular Resposta do Cliente (Testar IA)
+              </button>
+              <button
+                type="button"
+                id="tabManual"
+                onclick="setChatMode('manual')"
+                class="px-2.5 py-1 rounded-md font-semibold text-slate-400 hover:text-white transition"
+              >
+                📤 Enviar Mensagem Manual (WhatsApp)
+              </button>
+            </div>
+          </div>
+
+          <!-- Sugestões rápidas de objeções para testar no Simulador -->
+          <div id="simulatorQuickReplies" class="flex flex-wrap gap-1.5">
+            <span class="text-[11px] text-slate-400 self-center">Testar fala do lead:</span>
+            <button
+              type="button"
+              onclick="quickSimulate('Oi! Eu mesmo cuido hoje, mas quase não tenho tempo.')"
+              class="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"
+            >
+              "Eu mesmo cuido, mas sem tempo"
+            </button>
+            <button
+              type="button"
+              onclick="quickSimulate('Meus clientes vêm tudo por indicação, será que preciso disso?')"
+              class="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"
+            >
+              "Só atendo por indicação"
+            </button>
+            <button
+              type="button"
+              onclick="quickSimulate('Qual o valor para fazer o site e arrumar o Google?')"
+              class="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"
+            >
+              "Qual o valor?"
+            </button>
+            <button
+              type="button"
+              onclick="quickSimulate('Gostei da ideia! Pode ser amanhã às 15h?')"
+              class="text-[11px] px-2 py-0.5 rounded bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/50"
+            >
+              "Pode ser amanhã às 15h!"
+            </button>
+          </div>
+
+          <form onsubmit="handleChatSubmit(event)" class="flex gap-2">
+            <input
+              id="chatInput"
+              type="text"
+              placeholder="Digite como se fosse o cliente respondendo para testar o SDR..."
+              class="flex-1 rounded-xl bg-slate-800 border border-slate-700 px-3.5 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+            />
+            <button
+              type="submit"
+              id="btnChatSend"
+              class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition whitespace-nowrap"
+            >
+              Simular Lead
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL IMPORTAÇÃO EM LOTE (GOOGLE MAPS / LISTA) -->
+  <div id="bulkModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base text-white">📥 Importar Lista de Prospecção (Google Maps / CSV)</h3>
+        <button onclick="closeBulkModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Cole abaixo vários leads de uma vez (1 por linha) no formato:<br/>
+        <code class="text-emerald-400">Nome da Empresa ou Doutor(a) | WhatsApp | Nicho | Diagnóstico observado</code>
+      </p>
+
+      <div class="flex justify-end">
+        <button
+          type="button"
+          onclick="fillBulkExample()"
+          class="text-xs text-emerald-400 underline hover:text-emerald-300"
+        >
+          Preencher 3 leads de exemplo para testar
+        </button>
+      </div>
+
+      <form onsubmit="handleBulkImport(event)" class="flex flex-col gap-3 text-xs">
+        <textarea
+          id="bulkLines"
+          rows="5"
+          required
+          placeholder="Dra. Juliana Martins | 11988887777 | Nutricionista | Sem site no Google Maps, 48 avaliações 5 estrelas&#10;Clínica Sorriso Prime | 11977776666 | Odontologia | Site fora do ar e Instagram parado&#10;Dr. Marcos Vieira | 11966665555 | Fisioterapeuta | Perfil no Google Meu Negócio desatualizado"
+          class="w-full rounded-xl bg-slate-800 border border-slate-700 p-3 text-white font-mono text-xs"
+        ></textarea>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Nicho Padrão (se não informado na linha)</label>
+            <input
+              id="bulkDefaultNiche"
+              type="text"
+              value="Nutricionista"
+              class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-white"
+            />
+          </div>
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Serviço Foco da Campanha</label>
+            <select
+              id="bulkDefaultService"
+              class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-white"
+            >
+              <option value="ESTRUTURA_COMPLETA">Estrutura Completa (Site + Google + Insta)</option>
+              <option value="CRIACAO_SITE">Criação de Site Profissional</option>
+              <option value="GOOGLE_MEU_NEGOCIO">Google Meu Negócio</option>
+              <option value="GESTAO_REDES_SOCIAIS">Gestão de Redes Sociais</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 text-slate-300 cursor-pointer pt-1">
+          <input id="bulkSendNow" type="checkbox" checked class="rounded bg-slate-800 border-slate-700" />
+          <span>Enviar a 1ª mensagem personalizada imediatamente no WhatsApp (se conectado)</span>
+        </label>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onclick="closeBulkModal()"
+            class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            id="btnBulkSubmit"
+            class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
+          >
+            🚀 Importar & Gerar Abordagens
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL BRIEFING / ROTEIRO DE REUNIÃO DE 15 MIN -->
+  <div id="briefingModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 flex flex-col gap-4 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base text-white">📋 Roteiro Executivo para a Reunião de Fechamento (15 min)</h3>
+        <button onclick="closeBriefingModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div
+        id="briefingContent"
+        class="p-4 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-slate-100 whitespace-pre-wrap leading-relaxed"
+      >
+        Gerando roteiro personalizado para este cliente...
+      </div>
+      <div class="flex justify-end">
+        <button
+          onclick="closeBriefingModal()"
+          class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs"
+        >
+          Fechar Roteiro
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL QR CODE WHATSAPP -->
+  <div id="qrModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 flex flex-col items-center text-center gap-4">
+      <div class="w-full flex items-center justify-between">
+        <h3 class="font-bold text-base text-white">📱 Conexão WhatsApp (QR Code)</h3>
+        <button onclick="closeQrModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Abra o WhatsApp no seu celular &rarr; <strong>Aparelhos Conectados</strong> &rarr; <strong>Conectar um aparelho</strong> e escaneie o QR Code abaixo.
+      </p>
+
+      <div id="qrBox" class="w-64 h-64 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center p-3">
+        <span class="text-xs text-slate-400">Carregando status...</span>
+      </div>
+
+      <p id="qrSubtext" class="text-xs text-emerald-400 font-medium"></p>
+
+      <div class="flex gap-2 w-full">
+        <button
+          onclick="requestWhatsAppConnect()"
+          class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs"
+        >
+          🔄 Atualizar / Gerar QR Code
+        </button>
+        <button
+          onclick="requestWhatsAppDisconnect()"
+          class="py-2 px-4 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 hover:bg-rose-500/30 font-semibold text-xs"
+        >
+          Desconectar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIGURAÇÕES DA AGÊNCIA & GEMINI -->
+  <div id="settingsModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base text-white">⚙️ Configurações do Agente SDR & IA Gemini</h3>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <form onsubmit="handleSaveSettings(event)" class="flex flex-col gap-3 text-xs">
+        <div class="p-3 rounded-xl bg-indigo-950/50 border border-indigo-500/30 flex flex-col gap-2">
+          <label class="font-bold text-indigo-200 flex items-center justify-between">
+            <span>🔑 Chave da API Google Gemini (GEMINI_API_KEY)</span>
+            <a
+              href="https://aistudio.google.com/apikey"
+              target="_blank"
+              class="text-indigo-400 underline hover:text-indigo-300"
+            >
+              Pegar chave grátis no Google AI Studio &rarr;
+            </a>
+          </label>
+          <div class="flex gap-2">
+            <input
+              id="setGeminiKey"
+              type="password"
+              placeholder="Cole sua chave AIzaSy... aqui"
+              class="flex-1 rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-white"
+            />
+            <button
+              type="button"
+              id="btnTestGemini"
+              onclick="handleTestGemini()"
+              class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold whitespace-nowrap"
+            >
+              🧪 Testar Chave
+            </button>
+          </div>
+          <p id="geminiTestResult" class="text-[11px] text-slate-400">
+            Se você colar o comando <code>curl</code> do Google AI Studio, o sistema extrai apenas a chave automaticamente.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Seu Nome (Consultor)</label>
+            <input
+              id="setConsultantName"
+              type="text"
+              class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-white"
+            />
+          </div>
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Nome da Sua Agência / Empresa</label>
+            <input
+              id="setAgencyName"
+              type="text"
+              class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-white"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">📱 Seu WhatsApp para Alertas de Reunião</label>
+            <input
+              id="setNotificationPhone"
+              type="text"
+              placeholder="Ex: 38999228417"
+              class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-white"
+            />
+          </div>
+          <div>
+            <label class="block text-slate-300 font-medium mb-1">Link da Agenda / Google Meet (Opcional)</label>
+            <input
+              id="setMeetingLink"
+              type="text"
+              placeholder="Ex: https://meet.google.com/..."
+              class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-white"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Seus Horários Disponíveis para Reunião</label>
+          <input
+            id="setMeetingSlots"
+            type="text"
+            class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-white"
+          />
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Seus Serviços Vendidos no X1</label>
+          <textarea
+            id="setServices"
+            rows="3"
+            class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-white"
+          ></textarea>
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Regras de Comportamento do Agente SDR</label>
+          <textarea
+            id="setRules"
+            rows="3"
+            class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-white"
+          ></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onclick="closeSettingsModal()"
+            class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
+          >
+            Salvar Configurações
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- OVERLAY DE LOGIN (ATIVADO NA NUVEM COM PANEL_PASSWORD) -->
+  <div id="loginOverlay" class="fixed inset-0 bg-slate-950/95 backdrop-blur-sm hidden items-center justify-center p-4 z-[100]">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 flex flex-col gap-4 shadow-2xl">
+      <div class="text-center">
+        <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-bold text-xl mx-auto mb-3">
+          X1
+        </div>
+        <h2 class="font-bold text-lg text-white">Acesso Restrito — SDR B2B</h2>
+        <p class="text-xs text-slate-400 mt-1">
+          Digite a senha de acesso configurada na nuvem (<code>PANEL_PASSWORD</code>).
+        </p>
+      </div>
+      <form onsubmit="handleLoginSubmit(event)" class="flex flex-col gap-3">
+        <input
+          id="loginPassword"
+          type="password"
+          required
+          placeholder="Sua senha do painel..."
+          class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+        />
+        <p id="loginError" class="hidden text-xs text-rose-400 text-center font-medium"></p>
+        <button
+          type="submit"
+          class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition"
+        >
+          🔓 Entrar no Painel
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Interceptador global de fetch para enviar o token de autenticação automaticamente
+    const _nativeFetch = window.fetch.bind(window);
+    window.fetch = async (input, init = {}) => {
+      const url = typeof input === "string" ? input : input.url;
+      if (url && url.startsWith("/api/")) {
+        const token = localStorage.getItem("sdr_panel_token") || "";
+        const headers = new Headers(init.headers || {});
+        if (token) headers.set("x-panel-token", token);
+        init = { ...init, headers };
+      }
+      const res = await _nativeFetch(input, init);
+      if (res.status === 401 && url && url.startsWith("/api/") && !url.startsWith("/api/auth/")) {
+        showLoginOverlay();
+      }
+      return res;
+    };
+
+    function showLoginOverlay() {
+      const el = document.getElementById("loginOverlay");
+      el.classList.remove("hidden");
+      el.classList.add("flex");
+    }
+
+    function hideLoginOverlay() {
+      const el = document.getElementById("loginOverlay");
+      el.classList.add("hidden");
+      el.classList.remove("flex");
+    }
+
+    async function checkAuthAndBoot() {
+      try {
+        const res = await fetch("/api/auth/check");
+        const data = await res.json();
+        if (data.authRequired) {
+          if (data.authenticated) {
+            document.getElementById("btnLogout").classList.remove("hidden");
+            hideLoginOverlay();
+            startPolling();
+          } else {
+            showLoginOverlay();
+          }
+        } else {
+          hideLoginOverlay();
+          startPolling();
+        }
+      } catch {
+        startPolling();
+      }
+    }
+
+    async function handleLoginSubmit(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("loginError");
+      errEl.classList.add("hidden");
+      const password = document.getElementById("loginPassword").value;
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        localStorage.setItem("sdr_panel_token", data.token || "");
+        document.getElementById("loginPassword").value = "";
+        document.getElementById("btnLogout").classList.remove("hidden");
+        hideLoginOverlay();
+        startPolling();
+      } else {
+        errEl.textContent = data.error || "Senha incorreta.";
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    function handleLogout() {
+      localStorage.removeItem("sdr_panel_token");
+      document.getElementById("btnLogout").classList.add("hidden");
+      showLoginOverlay();
+    }
+
+    let pollingStarted = false;
+    function startPolling() {
+      fetchStatus();
+      fetchLeads();
+      if (!pollingStarted) {
+        pollingStarted = true;
+        setInterval(fetchStatus, 4000);
+        setInterval(fetchLeads, 4000);
+      }
+    }
+    let leads = [];
+    let selectedLeadId = null;
+    let lastRenderedChatSignature = "";
+    let chatMode = "simulate"; // 'simulate' | 'manual'
+    let latestWaStatus = null;
+
+    const STAGE_BADGES = {
+      "1_ABORDAGEM": { label: "1. Abordagem", cls: "bg-sky-500/15 text-sky-300 border-sky-500/30" },
+      "2_DIAGNOSTICO_DOR": { label: "2. Diagnóstico", cls: "bg-amber-500/15 text-amber-300 border-amber-500/30" },
+      "3_APRESENTACAO_SOLUCAO": { label: "3. Solução", cls: "bg-purple-500/15 text-purple-300 border-purple-500/30" },
+      "4_AGENDAMENTO": { label: "4. Agendamento", cls: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30" },
+      "5_REUNIAO_MARCADA": { label: "✅ Reunião Marcada", cls: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" },
+      "PERDIDO": { label: "Perdido", cls: "bg-rose-500/15 text-rose-300 border-rose-500/30" },
+    };
+
+    const SERVICE_NAMES = {
+      ESTRUTURA_COMPLETA: "Estrutura Completa (Site + Google + Insta)",
+      CRIACAO_SITE: "Criação de Site Profissional",
+      GOOGLE_MEU_NEGOCIO: "Google Meu Negócio",
+      GESTAO_REDES_SOCIAIS: "Gestão de Redes Sociais",
+      ESTRATEGIA_MARKETING: "Estratégia & Marketing",
+    };
+
+    async function fetchStatus() {
+      try {
+        const res = await fetch("/api/status");
+        const data = await res.json();
+        latestWaStatus = data.whatsapp;
+        updateTopStatus(data);
+        updateQrModalContent();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function updateTopStatus(data) {
+      const wa = data.whatsapp;
+      const dot = document.getElementById("waDot");
+      const txt = document.getElementById("waStatusText");
+
+      if (wa.status === "connected") {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
+        txt.textContent = `WhatsApp Conectado (${wa.connectedPhone || "Ativo"})`;
+      } else if (wa.status === "qr_ready") {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping";
+        txt.textContent = "Escaneie o QR Code do WhatsApp";
+      } else {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-rose-400";
+        txt.textContent = "Conectar WhatsApp (QR Code)";
+      }
+
+      const aiBtn = document.getElementById("aiStatusBtn");
+      if (data.hasGeminiKey) {
+        if (data.aiHealth && data.aiHealth.mode === "fallback") {
+          aiBtn.innerHTML = `<span>⚠️ Gemini Fallback (Clique p/ testar)</span>`;
+        } else {
+          aiBtn.innerHTML = `<span>✨ Gemini Ativo (${data.geminiModel})</span>`;
+        }
+      } else {
+        aiBtn.innerHTML = `<span>⚙️ Configurar Chave Gemini (Modo Template)</span>`;
+      }
+    }
+
+    async function fetchLeads() {
+      try {
+        const res = await fetch("/api/leads");
+        const data = await res.json();
+        leads = data.leads || [];
+        updateStats();
+        renderLeadsList();
+        if (selectedLeadId) {
+          renderSelectedLeadChat();
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function updateStats() {
+      document.getElementById("statTotal").textContent = leads.length;
+      document.getElementById("statMeetings").textContent = leads.filter(
+        (l) => l.stage === "5_REUNIAO_MARCADA"
+      ).length;
+      document.getElementById("statActive").textContent = leads.filter(
+        (l) => l.stage !== "5_REUNIAO_MARCADA" && l.stage !== "PERDIDO"
+      ).length;
+    }
+
+    function renderLeadsList() {
+      const container = document.getElementById("leadsListContainer");
+      const filter = document.getElementById("stageFilter").value;
+      const filtered =
+        filter === "ALL" ? leads : leads.filter((l) => l.stage === filter);
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 text-xs text-slate-500">
+            Nenhum lead nesta etapa ainda.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map((lead) => {
+          const isSelected = lead.id === selectedLeadId;
+          const badge = STAGE_BADGES[lead.stage] || STAGE_BADGES["1_ABORDAGEM"];
+          const lastMsg =
+            lead.messages && lead.messages.length > 0
+              ? lead.messages[lead.messages.length - 1].text
+              : "Sem mensagens";
+
+          return `
+            <div
+              onclick="selectLead('${lead.id}')"
+              class="cursor-pointer rounded-xl p-3 border transition ${
+                isSelected
+                  ? "bg-slate-800 border-emerald-500/60 shadow-md"
+                  : "bg-slate-800/40 border-slate-800 hover:bg-slate-800/80"
+              }"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h4 class="font-bold text-xs text-white">${escapeHtml(lead.name)}</h4>
+                  <p class="text-[11px] text-slate-400">
+                    ${escapeHtml(lead.niche)} &bull; ${escapeHtml(SERVICE_NAMES[lead.serviceFocus] || lead.serviceFocus)}
+                  </p>
+                </div>
+                <span class="text-[10px] px-2 py-0.5 rounded-full border font-semibold whitespace-nowrap ${badge.cls}">
+                  ${badge.label}
+                </span>
+              </div>
+
+              <p class="text-[11px] text-slate-300 line-clamp-2 mt-2">
+                ${escapeHtml(lastMsg)}
+              </p>
+
+              <div class="flex items-center justify-between mt-2 pt-2 border-t border-slate-700/50 text-[10px] text-slate-400">
+                <span>📱 ${escapeHtml(lead.phone)} ${lead.followUpCount ? `• ⚡ ${lead.followUpCount}x Follow-up` : ""}</span>
+                <span class="${lead.aiEnabled ? "text-emerald-400" : "text-amber-400"} font-medium">
+                  ${lead.aiEnabled ? "🤖 IA Ativa" : "👤 Manual"}
+                </span>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function selectLead(id) {
+      selectedLeadId = id;
+      renderLeadsList();
+      renderSelectedLeadChat();
+    }
+
+    function renderSelectedLeadChat() {
+      const lead = leads.find((l) => l.id === selectedLeadId);
+      const emptyState = document.getElementById("emptyChatState");
+      const activeContainer = document.getElementById("activeChatContainer");
+
+      if (!lead) {
+        emptyState.classList.remove("hidden");
+        activeContainer.classList.add("hidden");
+        return;
+      }
+
+      emptyState.classList.add("hidden");
+      activeContainer.classList.remove("hidden");
+
+      document.getElementById("chatLeadName").textContent =
+        lead.name + (lead.companyName ? ` (${lead.companyName})` : "");
+      document.getElementById("chatLeadNiche").textContent = lead.niche;
+      document.getElementById("chatLeadPhone").textContent =
+        `WhatsApp: ${lead.phone} • Foco: ${SERVICE_NAMES[lead.serviceFocus] || lead.serviceFocus}`;
+      document.getElementById("chatStageSelect").value = lead.stage;
+
+      const toggleBtn = document.getElementById("btnToggleAi");
+      if (lead.aiEnabled) {
+        toggleBtn.className =
+          "px-2 py-1 rounded-lg text-xs font-semibold border bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25";
+        toggleBtn.textContent = "🤖 IA Ativa";
+      } else {
+        toggleBtn.className =
+          "px-2 py-1 rounded-lg text-xs font-semibold border bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25";
+        toggleBtn.textContent = "👤 Humano";
+      }
+
+      const meetingBanner = document.getElementById("meetingBanner");
+      if (lead.meetingDate) {
+        meetingBanner.classList.remove("hidden");
+        document.getElementById("meetingBannerText").textContent = lead.meetingDate;
+      } else {
+        meetingBanner.classList.add("hidden");
+      }
+
+      const dispatchBtn = document.getElementById("btnDispatchWa");
+      const lastAgentMsg = [...(lead.messages || [])].reverse().find((m) => m.sender === "agent");
+      if (lastAgentMsg && !lastAgentMsg.sentViaWhatsApp) {
+        dispatchBtn.classList.remove("hidden");
+      } else {
+        dispatchBtn.classList.add("hidden");
+      }
+
+      const chatSignature = `${lead.id}:${(lead.messages || []).length}:${(lead.messages || []).map((m) => m.id + m.sentViaWhatsApp).join(",")}`;
+      if (chatSignature === lastRenderedChatSignature) {
+        return;
+      }
+      lastRenderedChatSignature = chatSignature;
+
+      const msgContainer = document.getElementById("chatMessages");
+      msgContainer.innerHTML = (lead.messages || [])
+        .map((m) => {
+          const isLead = m.sender === "lead";
+          const align = isLead ? "items-start" : "items-end";
+          const bubble = isLead
+            ? "bg-slate-800 text-slate-100 border border-slate-700"
+            : "bg-emerald-700/90 text-white";
+          const senderTag = isLead
+            ? `👤 ${escapeHtml(lead.name)}`
+            : m.sender === "human"
+            ? "🧑‍💼 Você (Manual)"
+            : m.isFollowUp
+            ? "⚡ Agente SDR (Follow-up)"
+            : "🤖 Agente SDR";
+          const viaTag = m.sentViaWhatsApp ? "• WhatsApp Real" : "• Simulador/Painel";
+
+          return `
+            <div class="flex flex-col ${align}">
+              <span class="text-[10px] text-slate-400 mb-0.5 px-1">
+                ${senderTag} ${viaTag}
+              </span>
+              <div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs whitespace-pre-wrap leading-relaxed ${bubble}">
+                ${escapeHtml(m.text)}
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      msgContainer.scrollTop = msgContainer.scrollHeight;
+    }
+
+    function fillExampleLead() {
+      document.getElementById("leadName").value = "Dra. Camila Rocha";
+      document.getElementById("leadPhone").value = "11998765432";
+      document.getElementById("leadNiche").value = "Nutricionista Clínica e Esportiva";
+      document.getElementById("leadCompany").value = "Consultório Dra. Camila";
+      document.getElementById("leadService").value = "ESTRUTURA_COMPLETA";
+      document.getElementById("leadDiagnosis").value =
+        "Encontrei você no Google Maps mas vi que não tem site cadastrado para agendamento e o perfil do Google Meu Negócio está sem fotos recentes.";
+      handlePreviewFirstMessage();
+    }
+
+    async function handlePreviewFirstMessage() {
+      const btn = document.getElementById("btnPreviewMsg");
+      btn.textContent = "Gerando...";
+      btn.disabled = true;
+      try {
+        const payload = {
+          name: document.getElementById("leadName").value || "Dr(a).",
+          companyName: document.getElementById("leadCompany").value,
+          phone: document.getElementById("leadPhone").value,
+          niche: document.getElementById("leadNiche").value || "Nutricionista",
+          serviceFocus: document.getElementById("leadService").value,
+          diagnosisNotes: document.getElementById("leadDiagnosis").value,
+        };
+        const res = await fetch("/api/leads/preview-first-message", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (data.message) {
+          document.getElementById("leadFirstMessage").value = data.message;
+        }
+      } catch (e) {
+        alert("Erro ao gerar preview.");
+      } finally {
+        btn.textContent = "✨ Gerar com IA";
+        btn.disabled = false;
+      }
+    }
+
+    async function handleCreateLead(e) {
+      e.preventDefault();
+      const btn = document.getElementById("btnCreateLead");
+      btn.disabled = true;
+      btn.textContent = "Enviando...";
+
+      try {
+        const payload = {
+          name: document.getElementById("leadName").value,
+          companyName: document.getElementById("leadCompany").value,
+          phone: document.getElementById("leadPhone").value,
+          niche: document.getElementById("leadNiche").value,
+          serviceFocus: document.getElementById("leadService").value,
+          diagnosisNotes: document.getElementById("leadDiagnosis").value,
+          firstMessage: document.getElementById("leadFirstMessage").value,
+          sendNow: true,
+        };
+        const res = await fetch("/api/leads", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (data.lead) {
+          selectedLeadId = data.lead.id;
+          document.getElementById("leadForm").reset();
+          await fetchLeads();
+        } else if (data.error) {
+          alert(data.error);
+        }
+      } catch (err) {
+        alert("Erro ao criar lead.");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = "<span>🚀 Cadastrar Lead & Enviar 1ª Mensagem</span>";
+      }
+    }
+
+    async function handleTriggerFollowUp() {
+      if (!selectedLeadId) return;
+      const btn = document.getElementById("btnFollowUp");
+      btn.disabled = true;
+      btn.textContent = "Gerando...";
+      try {
+        await fetch(`/api/leads/${selectedLeadId}/followup`, {
+          method: "POST",
+        });
+        await fetchLeads();
+      } catch (err) {
+        alert("Erro ao disparar follow-up.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "⚡ Follow-up";
+      }
+    }
+
+    async function handleOpenBriefing() {
+      if (!selectedLeadId) return;
+      const modal = document.getElementById("briefingModal");
+      const box = document.getElementById("briefingContent");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      box.textContent = "Analisando histórico da conversa e gerando roteiro de fechamento...";
+
+      try {
+        const res = await fetch(`/api/leads/${selectedLeadId}/briefing`, {
+          method: "POST",
+        });
+        const data = await res.json();
+        box.textContent = data.briefing || "Não foi possível gerar o roteiro.";
+      } catch (e) {
+        box.textContent = "Erro ao gerar briefing.";
+      }
+    }
+
+    function closeBriefingModal() {
+      const modal = document.getElementById("briefingModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function openBulkModal() {
+      const modal = document.getElementById("bulkModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeBulkModal() {
+      const modal = document.getElementById("bulkModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function fillBulkExample() {
+      document.getElementById("bulkLines").value =
+        "Dra. Juliana Martins | 11988887777 | Nutricionista | Sem site no Google Maps, mas possui 48 avaliações 5 estrelas\n" +
+        "Clínica Sorriso Prime | 11977776666 | Clínica Odontológica | Não tem site de agendamento e Instagram sem link na bio\n" +
+        "Dr. Marcos Vieira | 11966665555 | Fisioterapeuta Esportivo | Perfil no Google Meu Negócio desatualizado e sem site";
+    }
+
+    async function handleBulkImport(e) {
+      e.preventDefault();
+      const btn = document.getElementById("btnBulkSubmit");
+      btn.disabled = true;
+      btn.textContent = "Importando...";
+      try {
+        const payload = {
+          linesText: document.getElementById("bulkLines").value,
+          defaultNiche: document.getElementById("bulkDefaultNiche").value,
+          defaultServiceFocus: document.getElementById("bulkDefaultService").value,
+          sendImmediately: document.getElementById("bulkSendNow").checked,
+        };
+        const res = await fetch("/api/leads/bulk-import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        closeBulkModal();
+        document.getElementById("bulkLines").value = "";
+        if (data.leads && data.leads.length > 0) {
+          selectedLeadId = data.leads[0].id;
+        }
+        await fetchLeads();
+      } catch (err) {
+        alert("Erro ao importar lista.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🚀 Importar & Gerar Abordagens";
+      }
+    }
+
+    function setChatMode(mode) {
+      chatMode = mode;
+      const tabSim = document.getElementById("tabSimulate");
+      const tabMan = document.getElementById("tabManual");
+      const quickBar = document.getElementById("simulatorQuickReplies");
+      const input = document.getElementById("chatInput");
+      const btn = document.getElementById("btnChatSend");
+
+      if (mode === "simulate") {
+        tabSim.className = "px-2.5 py-1 rounded-md font-semibold bg-indigo-600 text-white transition";
+        tabMan.className = "px-2.5 py-1 rounded-md font-semibold text-slate-400 hover:text-white transition";
+        quickBar.classList.remove("hidden");
+        input.placeholder = "Digite como se fosse o cliente respondendo para testar o SDR...";
+        btn.textContent = "Simular Lead";
+        btn.className = "px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition whitespace-nowrap";
+      } else {
+        tabMan.className = "px-2.5 py-1 rounded-md font-semibold bg-emerald-600 text-white transition";
+        tabSim.className = "px-2.5 py-1 rounded-md font-semibold text-slate-400 hover:text-white transition";
+        quickBar.classList.add("hidden");
+        input.placeholder = "Digite uma mensagem para enviar diretamente ao WhatsApp do cliente...";
+        btn.textContent = "Enviar no WhatsApp";
+        btn.className = "px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition whitespace-nowrap";
+      }
+    }
+
+    async function quickSimulate(text) {
+      document.getElementById("chatInput").value = text;
+      await handleChatSubmit(new Event("submit"));
+    }
+
+    async function handleChatSubmit(e) {
+      e.preventDefault();
+      if (!selectedLeadId) return;
+      const input = document.getElementById("chatInput");
+      const btn = document.getElementById("btnChatSend");
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = "";
+      btn.disabled = true;
+      const originalText = btn.textContent;
+      btn.textContent = "Processando...";
+
+      try {
+        const endpoint =
+          chatMode === "simulate"
+            ? `/api/leads/${selectedLeadId}/simulate-reply`
+            : `/api/leads/${selectedLeadId}/send`;
+
+        await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        });
+        await fetchLeads();
+      } catch (err) {
+        alert("Erro ao processar mensagem.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+      }
+    }
+
+    async function handleToggleLeadAi() {
+      const lead = leads.find((l) => l.id === selectedLeadId);
+      if (!lead) return;
+      await fetch(`/api/leads/${lead.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ aiEnabled: !lead.aiEnabled }),
+      });
+      await fetchLeads();
+    }
+
+    async function handleStageChange(newStage) {
+      if (!selectedLeadId) return;
+      await fetch(`/api/leads/${selectedLeadId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stage: newStage }),
+      });
+      await fetchLeads();
+    }
+
+    async function handleDeleteCurrentLead() {
+      if (!selectedLeadId) return;
+      if (!confirm("Deseja remover este lead da lista?")) return;
+      await fetch(`/api/leads/${selectedLeadId}`, { method: "DELETE" });
+      selectedLeadId = null;
+      await fetchLeads();
+    }
+
+    async function handleResetCurrentLead() {
+      if (!selectedLeadId) return;
+      await fetch(`/api/leads/${selectedLeadId}/reset`, { method: "POST" });
+      lastRenderedChatSignature = "";
+      await fetchLeads();
+    }
+
+    async function handleDispatchWhatsApp() {
+      if (!selectedLeadId) return;
+      const btn = document.getElementById("btnDispatchWa");
+      btn.disabled = true;
+      btn.textContent = "Enviando...";
+      try {
+        const res = await fetch(`/api/leads/${selectedLeadId}/dispatch-whatsapp`, {
+          method: "POST",
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          alert("WhatsApp não está conectado ainda. Escaneie o QR Code primeiro!");
+        }
+        lastRenderedChatSignature = "";
+        await fetchLeads();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "📤 Disparar no WhatsApp";
+      }
+    }
+
+    async function handleTestGemini() {
+      const btn = document.getElementById("btnTestGemini");
+      const resultEl = document.getElementById("geminiTestResult");
+      btn.disabled = true;
+      btn.textContent = "Testando...";
+      resultEl.className = "text-[11px] text-amber-300";
+      resultEl.textContent = "Testando conexão com a API do Google Gemini...";
+      try {
+        const res = await fetch("/api/settings/test-gemini", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            geminiApiKey: document.getElementById("setGeminiKey").value,
+          }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          resultEl.className = "text-[11px] text-emerald-400 font-semibold";
+          resultEl.textContent = `✅ Sucesso! Resposta: ${data.message}`;
+        } else {
+          resultEl.className = "text-[11px] text-rose-400 font-semibold";
+          resultEl.textContent = `❌ Falha na chave/conexão: ${data.message}`;
+        }
+        await fetchStatus();
+      } catch (err) {
+        resultEl.className = "text-[11px] text-rose-400";
+        resultEl.textContent = "❌ Erro ao comunicar com o servidor.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🧪 Testar Chave";
+      }
+    }
+
+    // QR Code Modal
+    function openQrModal() {
+      const modal = document.getElementById("qrModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      updateQrModalContent();
+    }
+
+    function closeQrModal() {
+      const modal = document.getElementById("qrModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function updateQrModalContent() {
+      if (!latestWaStatus) return;
+      const box = document.getElementById("qrBox");
+      const sub = document.getElementById("qrSubtext");
+
+      if (latestWaStatus.status === "connected") {
+        box.innerHTML = `<div class="text-emerald-400 font-bold text-sm">✅ WhatsApp Conectado!<br/><span class="text-xs text-slate-300 font-normal mt-1 block">${latestWaStatus.connectedPhone || ""}</span></div>`;
+        sub.textContent = "Pronto para enviar abordagens X1 e responder leads cadastrados.";
+      } else if (latestWaStatus.status === "qr_ready" && latestWaStatus.qrDataUrl) {
+        box.innerHTML = `<img src="${latestWaStatus.qrDataUrl}" alt="QR Code WhatsApp" class="w-full h-full object-contain rounded-xl" />`;
+        sub.textContent = "Aguardando leitura do QR Code pelo celular...";
+      } else if (latestWaStatus.status === "connecting") {
+        box.innerHTML = `<span class="text-xs text-amber-300 animate-pulse">Iniciando sessão do WhatsApp...</span>`;
+        sub.textContent = "";
+      } else {
+        box.innerHTML = `<span class="text-xs text-slate-400">${latestWaStatus.lastError || "Clique em 'Gerar QR Code' abaixo para conectar."}</span>`;
+        sub.textContent = "";
+      }
+    }
+
+    async function requestWhatsAppConnect() {
+      await fetch("/api/whatsapp/connect", { method: "POST" });
+      setTimeout(fetchStatus, 1500);
+    }
+
+    async function requestWhatsAppDisconnect() {
+      await fetch("/api/whatsapp/disconnect", { method: "POST" });
+      setTimeout(fetchStatus, 1000);
+    }
+
+    // Settings Modal
+    async function openSettingsModal() {
+      const res = await fetch("/api/settings");
+      const s = await res.json();
+      document.getElementById("setGeminiKey").value = s.geminiApiKey || "";
+      document.getElementById("setConsultantName").value = s.consultantName || "";
+      document.getElementById("setAgencyName").value = s.agencyName || "";
+      document.getElementById("setNotificationPhone").value = s.notificationPhone || "";
+      document.getElementById("setMeetingSlots").value = s.availableMeetingSlots || "";
+      document.getElementById("setMeetingLink").value = s.meetingLink || "";
+      document.getElementById("setServices").value = s.servicesDescription || "";
+      document.getElementById("setRules").value = s.customRules || "";
+
+      const modal = document.getElementById("settingsModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById("settingsModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    async function handleSaveSettings(e) {
+      e.preventDefault();
+      const payload = {
+        geminiApiKey: document.getElementById("setGeminiKey").value,
+        consultantName: document.getElementById("setConsultantName").value,
+        agencyName: document.getElementById("setAgencyName").value,
+        notificationPhone: document.getElementById("setNotificationPhone").value,
+        availableMeetingSlots: document.getElementById("setMeetingSlots").value,
+        meetingLink: document.getElementById("setMeetingLink").value,
+        servicesDescription: document.getElementById("setServices").value,
+        customRules: document.getElementById("setRules").value,
+      };
+      await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      closeSettingsModal();
+      await fetchStatus();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Inicialização segura (verifica se exige senha na nuvem)
+    checkAuthAndBoot();
+  </script>
+</body>
+</html>
